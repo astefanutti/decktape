@@ -16,7 +16,10 @@ class Inspire {
   }
 
   configure() {
-    return this.page.evaluate(_ => document.getElementById('timer').style.display = 'none');
+    return this.page.evaluate(() => {
+      const timer = document.getElementById('timer');
+      if (timer) timer.style.display = 'none';
+    });
   }
 
   slideCount() {
