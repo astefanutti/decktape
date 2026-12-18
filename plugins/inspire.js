@@ -15,11 +15,21 @@ class Inspire {
       typeof Inspire === 'object');
   }
 
-  configure() {
-    return this.page.evaluate(() => {
-      const timer = document.getElementById('timer');
-      if (timer) timer.style.display = 'none';
+  async configure() {
+    // The optional timer may be absent (#352), or only created once the slideshow initializes,
+    // possibly after the page has loaded, so hide it with a stylesheet rather than by styling
+    // the element. A constructed stylesheet is not subject to CSP, contrary to an inline <style>.
+    await this.page.evaluate(_ => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('#timer { display: none !important }');
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     });
+    // The slides are only available once the slideshow has initialized
+    try {
+      await this.page.waitForFunction(_ => Array.isArray(Inspire.slides), { timeout: 30000 });
+    } catch (error) {
+      throw Error(`The Inspire.js slideshow has not initialized: ${error.message}`);
+    }
   }
 
   slideCount() {

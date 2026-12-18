@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Inspire.js optional timer regression</title>
+    <!-- Pin the Inspire.js revision referenced in issue #352. It imports its hooks from the
+         node_modules directory, which the repository does not commit, so map that import to
+         the blissful-hooks package on npm. -->
+    <script type="importmap">
+      {
+        "imports": {
+          "https://cdn.jsdelivr.net/gh/LeaVerou/inspire.js@50910c3e720d3a92e3c960916a6d78cb2a5bd8b8/node_modules/blissful-hooks/src/Hooks.js": "https://cdn.jsdelivr.net/npm/blissful-hooks@0.0.2/src/Hooks.js"
+        }
+      }
+    </script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/LeaVerou/inspire.js@50910c3e720d3a92e3c960916a6d78cb2a5bd8b8/inspire.css">
+    <style>
+      .first {
+        background: rgb(0, 0, 255);
+      }
+      .second {
+        background: rgb(0, 255, 0);
+      }
+      /* The timer covers the slide unless DeckTape hides it */
+      #timer {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        background: rgb(255, 0, 0);
+      }
+    </style>
+  </head>
+  <body>
+    <section class="slide first" id="first">First</section>
+    <section class="slide second" id="second">Second</section>
+    <script type="module">
+      import Inspire from "https://cdn.jsdelivr.net/gh/LeaVerou/inspire.js@50910c3e720d3a92e3c960916a6d78cb2a5bd8b8/inspire.mjs";
+
+      const params = new URLSearchParams(location.search);
+
+      // Plugins can delay the initialization of the slideshow past the page load
+      const delay = Number(params.get('delay'));
+      if (delay) {
+        Inspire.delayInit.push(new Promise(resolve => setTimeout(resolve, delay)));
+      }
+
+      // The timer plugin creates its element from this hook when the slideshow initializes
+      // (at this revision, the plugin throws before creating it, hence the simulation)
+      if (params.has('timer')) {
+        Inspire.hooks.add('init-start', () => document.body.insertAdjacentHTML('beforeend', '<div id="timer"></div>'));
+      }
+    </script>
+  </body>
+</html>
