@@ -14,7 +14,7 @@ import URI               from 'urijs';
 import util              from 'util';
 import { fileURLToPath } from 'url';
 
-import { PDFDocument, PDFName, ParseSpeeds, decodePDFRawStream } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, ParseSpeeds, decodePDFRawStream } from 'pdf-lib';
 
 import { InvalidPathError, checkOutputPath, checkScreenshotDirectory, isDirectory } from './libs/files.js';
 import { settleFrame } from './libs/frames.js';
@@ -459,6 +459,7 @@ async function exportSlide(page, plugin, pdf, context, options) {
 
 async function printSlide(pdf, slide, context) {
   const duplicatedEntries = [];
+  const visitedResources = new Set();
   const [page] = await pdf.copyPages(slide, [0]);
 
   pdf.addPage(page);
@@ -468,19 +469,23 @@ async function printSlide(pdf, slide, context) {
   duplicatedEntries.forEach(ref => pdf.context.delete(ref));
 
   function parseResources(dictionary) {
-    const resources = dictionary.get(PDFName.Resources);
-    if (resources.has(PDFName.XObject)) {
-      const xObject = resources.get(PDFName.XObject);
+    const resources = dictionary.lookup(PDFName.Resources);
+    if (!(resources instanceof PDFDict) || visitedResources.has(resources)) return;
+    visitedResources.add(resources);
+    const xObject = resources.lookup(PDFName.XObject);
+    if (xObject instanceof PDFDict) {
       xObject.entries().forEach(entry => parseXObject(entry, xObject));
     }
-    if (resources.has(PDFName.Font)) {
-      resources.get(PDFName.Font).entries().forEach(parseFont);
+    const font = resources.lookup(PDFName.Font);
+    if (font instanceof PDFDict) {
+      font.entries().forEach(parseFont);
     }
   }
 
   function parseXObject([name, entry], xObject) {
     const object = page.node.context.lookup(entry);
-    const subtype = object.dict.get(PDFName.of('Subtype'));
+    if (!(object instanceof PDFStream)) return;
+    const subtype = object.dict.lookup(PDFName.of('Subtype'));
     if (subtype === PDFName.of('Image')) {
       const digest = crypto.createHash('SHA1').update(object.contents).digest('hex');
       const existing = context.pdfXObjects[digest];
@@ -499,13 +504,16 @@ async function printSlide(pdf, slide, context) {
 
   function parseFont([_, entry]) {
     const object = page.node.context.lookup(entry);
-    const subtype = object.get(PDFName.of('Subtype'));
+    if (!(object instanceof PDFDict)) return;
+    const subtype = object.lookup(PDFName.of('Subtype'));
     // See "Introduction to Font Data Structures" from PDF specification
     if (subtype === PDFName.of('Type0')) {
       // TODO: properly support composite fonts with multiple descendants
-      const descendant = page.node.context.lookup(object.get(PDFName.of('DescendantFonts')).get(0));
-      if (descendant.get(PDFName.of('Subtype')) === PDFName.of('CIDFontType2')) {
-        const descriptor = page.node.context.lookup(descendant.get(PDFName.of('FontDescriptor')));
+      const descendants = object.lookup(PDFName.of('DescendantFonts'));
+      const descendant = descendants instanceof PDFArray ? descendants.lookup(0) : undefined;
+      if (descendant instanceof PDFDict && descendant.lookup(PDFName.of('Subtype')) === PDFName.of('CIDFontType2')) {
+        const descriptor = descendant.lookup(PDFName.of('FontDescriptor'));
+        if (!(descriptor instanceof PDFDict)) return;
         const ref = descriptor.get(PDFName.of('FontFile2'));
         const file = page.node.context.lookup(ref);
         if (!file) {
@@ -532,7 +540,9 @@ async function printSlide(pdf, slide, context) {
         }
         // PDF font name does not contain sub family on Windows 10,
         // so a more robust key is computed from the font metadata
-        const id = descriptor.get(PDFName.of('FontName')).value() + ' - ' + fontMetadataKey(font.data.name);
+        const fontName = descriptor.lookup(PDFName.of('FontName'));
+        if (!(fontName instanceof PDFName)) return;
+        const id = fontName.value() + ' - ' + fontMetadataKey(font.data.name);
         if (context.pdfFonts[id]) {
           const f = context.pdfFonts[id].font;
           // Build a unicode-to-index map for the target font so that glyphs are
