@@ -139,7 +139,7 @@ parser.script('decktape').options({
     full    : 'pdf-title',
     metavar : '<arg>',
     type    : 'string',
-    help    : 'String to set as the title of the resulting PDF document',
+    help    : 'String to set as the title of the resulting PDF document, defaults to the presentation title',
   },
   metaSubject : {
     full    : 'pdf-subject',
@@ -384,7 +384,6 @@ async function exportSlides(page, plugin, pdf, options) {
   const title = options.metaTitle ?? await page.title();
   if (title)
     pdf.setTitle(title);
-
 
   const context = {
     progressBarOverflow : 0,
