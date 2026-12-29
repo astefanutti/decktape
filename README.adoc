@@ -138,7 +138,7 @@ Options:
    --chrome-path <path>            Path to the Chromium or Chrome executable to run instead of the bundled Chromium
    --chrome-arg <arg>              Additional argument to pass to the Chrome instance, can be repeated
    --pdf-author <arg>              String to set as the author of the resulting PDF document
-   --pdf-title <arg>               String to set as the title of the resulting PDF document
+   --pdf-title <arg>               String to set as the title of the resulting PDF document, defaults to the presentation title
    --pdf-subject <arg>             String to set as the subject of the resulting PDF document
 
 Defaults to the automatic command.
